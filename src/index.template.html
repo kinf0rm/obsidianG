@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ОБСИДИАН — Протокол зачистки</title>
+<meta name="description" content="ОБСИДИАН: Протокол зачистки — атмосферный 3D-шутер от первого лица на Three.js. Пять волн, три оружия, удар в ближнем бою, процедурный антураж и звук.">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Игровая сцена"></canvas>
+
+<!-- ============================== HUD ============================== -->
+<div id="hud" class="hidden">
+  <div class="hud-corner tl">
+    <div class="eyebrow">ОБЪЕКТ «ОБСИДИАН» // СЕКТОР B-07</div>
+    <div class="mission">ЗАЧИСТКА ПЕРИМЕТРА</div>
+    <div class="wave-line"><span id="wave-label">ВОЛНА 1 / 5</span><span class="dot"></span><span id="enemy-count">ЦЕЛЕЙ: 6</span></div>
+    <div class="wave-sub" id="wave-status">ПОДГОТОВКА К ВЫСАДКЕ</div>
+  </div>
+
+  <div class="compass-wrap">
+    <div class="compass-strip" id="compass-strip"></div>
+    <div class="compass-caret"></div>
+  </div>
+
+  <div class="hud-corner tr">
+    <div class="score-block"><span>СЧЁТ</span><strong id="score">0</strong></div>
+    <div class="stat-row"><span>УНИЧТОЖЕНО</span><b id="kills">0</b></div>
+    <div class="stat-row"><span>ТОЧНОСТЬ</span><b id="accuracy">0%</b></div>
+    <div class="stat-row"><span>ВРЕМЯ</span><b id="timer">00:00</b></div>
+  </div>
+
+  <div class="crosshair" id="crosshair"><i class="ch t"></i><i class="ch b"></i><i class="ch l"></i><i class="ch r"></i><i class="ch-dot"></i></div>
+  <div class="hitmarker" id="hitmarker"><i></i><i></i><i></i><i></i></div>
+  <div class="reload-hint" id="reload-hint"><span class="bar"><i id="reload-fill"></i></span><span id="reload-text">ПЕРЕЗАРЯДКА</span></div>
+
+  <div class="vitals" id="vitals">
+    <div class="vital-head"><span class="eyebrow">ЖИЗНЕОБЕСПЕЧЕНИЕ</span><span class="state" id="hp-state">НОРМА</span></div>
+    <div class="hp-row"><span class="hp-icon">✚</span><strong id="hp-value">100</strong><span class="hp-max">/ 100</span></div>
+    <div class="bar hp-bar"><i id="hp-fill"></i></div>
+    <div class="stance-row"><span id="stance-label">ПОЛНЫЙ РОСТ</span><span class="armor">БРОНЕЖИЛЕТ: АКТИВЕН</span></div>
+  </div>
+
+  <div class="weapon-panel">
+    <div class="weapon-info"><span class="eyebrow" id="weapon-class">ОСНОВНОЕ ОРУЖИЕ</span><strong id="weapon-name">AR-7 «ВЕКТОР»</strong><span id="weapon-caliber">5.56×45 · АВТОМАТИЧЕСКИЙ ОГОНЬ</span></div>
+    <div class="ammo-block" id="ammo-block"><strong id="ammo-mag">30</strong><span class="ammo-sep">/</span><span id="ammo-reserve">150</span></div>
+    <div class="weapon-slots"><span class="slot active" data-slot="rifle">1 · ВЕКТОР</span><span class="slot" data-slot="pistol">2 · КОБРА</span><span class="slot" data-slot="shotgun">3 · ЖНЕЦ</span></div>
+  </div>
+
+  <div class="kill-feed" id="kill-feed"></div>
+  <div class="toasts" id="toasts"></div>
+  <div class="announce" id="announce">
+    <div class="a-kicker" id="announce-kicker">СИСТЕМА ОПОВЕЩЕНИЯ</div>
+    <div class="a-title" id="announce-title">ВОЛНА 1</div>
+    <div class="a-sub" id="announce-sub">ПЕРЕХВАТ</div>
+    <div class="a-rule"></div>
+  </div>
+  <div class="boss-bar hidden" id="boss-bar">
+    <div class="boss-head"><span>ТИТАН</span><span>ТЯЖЁЛОЕ ШТУРМОВОЕ ШАССИ // ПРОТОТИП</span></div>
+    <div class="bar boss-track"><i id="boss-fill"></i></div>
+  </div>
+</div>
+
+<div id="scope-vignette"></div>
+<div id="low-hp-fx"></div>
+<div id="damage-fx"></div>
+
+<!-- ============================== START MENU ============================== -->
+<section id="menu" class="overlay">
+  <div class="menu-inner">
+    <header class="brand">
+      <div class="brand-mark"><span class="mark"></span><span>BLACKSITE PROTOCOL // 07</span></div>
+      <div class="brand-status"><span class="pulse-dot"></span><span>КАНАЛ ЗАЩИЩЁН · 04:12 UTC</span></div>
+    </header>
+
+    <div class="menu-main">
+      <div class="menu-copy">
+        <div class="kicker">TACTICAL FIRST-PERSON SHOOTER</div>
+        <h1>ОБСИДИАН<span>ПРОТОКОЛ ЗАЧИСТКИ</span></h1>
+        <p class="lead">Комплекс «Обсидиан-7» потерял связь с внешним миром. Автономная система «Страж» заблокировала сектор B-07 и разблокировала шлюзы. Вы — последний оперативник на объекте. Удержите периметр, пока не прибудет эвакуационная группа.</p>
+        <div class="mission-card">
+          <div><span>ЗАДАЧА</span><b>Удержать сектор B-07</b></div>
+          <div><span>ПРОТИВНИК</span><b>Боевые шасси «Страж»</b></div>
+          <div><span>ВОЛН</span><b>5 · финальный «Титан»</b></div>
+        </div>
+        <div class="start-row">
+          <button id="btn-start" class="btn primary"><span>НАЧАТЬ ОПЕРАЦИЮ</span><i>→</i></button>
+          <div class="start-note">Нажмите, чтобы захватить курсор мыши.<br>Рекомендуются наушники и режим F11.</div>
+        </div>
+      </div>
+
+      <aside class="menu-side">
+        <div class="panel controls">
+          <div class="panel-title"><span>УПРАВЛЕНИЕ</span><span>ПК</span></div>
+          <dl class="keys">
+            <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Перемещение</dd></div>
+            <div><dt><kbd>МЫШЬ</kbd></dt><dd>Обзор</dd></div>
+            <div><dt><kbd>ЛКМ</kbd></dt><dd>Огонь</dd></div>
+            <div><dt><kbd>ПКМ</kbd></dt><dd>Прицеливание</dd></div>
+            <div><dt><kbd>SHIFT</kbd></dt><dd>Бег</dd></div>
+            <div><dt><kbd>CTRL</kbd> / <kbd>C</kbd></dt><dd>Присед</dd></div>
+            <div><dt><kbd>R</kbd></dt><dd>Перезарядка</dd></div>
+            <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>Q</kbd></dt><dd>Смена оружия</dd></div>
+            <div><dt><kbd>V</kbd></dt><dd>Удар в ближнем бою</dd></div>
+            <div><dt><kbd>SPACE</kbd></dt><dd>Прыжок</dd></div>
+            <div><dt><kbd>ESC</kbd></dt><dd>Пауза</dd></div>
+          </dl>
+        </div>
+
+        <div class="panel settings">
+          <div class="panel-title"><span>НАСТРОЙКИ</span><span>СЕССИЯ</span></div>
+          <label class="slider-row"><span>Чувствительность мыши</span><input class="js-sens" type="range" min="0.3" max="2.5" step="0.05" value="1"><output class="js-sens-out">1.00</output></label>
+          <label class="slider-row"><span>Громкость</span><input class="js-vol" type="range" min="0" max="1" step="0.02" value="0.7"><output class="js-vol-out">70%</output></label>
+          <div class="specs"><span>WEBGL 2</span><span>THREE.JS</span><span>ПРОЦЕДУРНЫЙ ЗВУК</span><span>БЕЗ ВНЕШНИХ АССЕТОВ</span></div>
+        </div>
+
+        <div class="warning"><span>!</span><p>Противники используют лазерные целеуказатели. Красная линия — повод сменить укрытие. Патроны и аптечки выпадают из уничтоженных шасси. Вплотную врага можно добить ударом — клавиша V.</p></div>
+      </aside>
+    </div>
+
+    <footer class="menu-foot"><span>ОБЪЕКТ 07 // УРОВЕНЬ -4</span><span>СИМУЛЯЦИЯ № 044-Б</span><span>v1.0</span></footer>
+  </div>
+</section>
+
+<!-- ============================== PAUSE ============================== -->
+<section id="pause" class="overlay modal hidden">
+  <div class="modal-card">
+    <div class="kicker">СИМУЛЯЦИЯ ПРИОСТАНОВЛЕНА</div>
+    <h2>ПАУЗА</h2>
+    <p>Курсор освобождён. Настройте параметры или продолжите операцию — игра вернётся к вам с того же места.</p>
+    <div class="panel">
+      <label class="slider-row"><span>Чувствительность мыши</span><input class="js-sens" type="range" min="0.3" max="2.5" step="0.05" value="1"><output class="js-sens-out">1.00</output></label>
+      <label class="slider-row"><span>Громкость</span><input class="js-vol" type="range" min="0" max="1" step="0.02" value="0.7"><output class="js-vol-out">70%</output></label>
+    </div>
+    <div class="modal-actions">
+      <button id="btn-resume" class="btn primary"><span>ПРОДОЛЖИТЬ</span><i>→</i></button>
+      <button id="btn-restart-pause" class="btn ghost">НАЧАТЬ ЗАНОВО</button>
+      <button id="btn-menu-pause" class="btn ghost">В МЕНЮ</button>
+    </div>
+    <div class="controls-mini">WASD — движение · SHIFT — бег · CTRL / C — присед · R — перезарядка · 1 / 2 / 3 / Q — оружие · V — удар</div>
+  </div>
+</section>
+
+<!-- ============================== END SCREEN ============================== -->
+<section id="end" class="overlay modal hidden">
+  <div class="modal-card end-card" id="end-card">
+    <div class="kicker" id="end-kicker">ОТЧЁТ ОБ ОПЕРАЦИИ</div>
+    <h2 id="end-title">СЕКТОР ЗАЧИЩЕН</h2>
+    <p id="end-sub">Периметр удержан.</p>
+    <div class="rating"><span>ОЦЕНКА</span><strong id="end-rating">A</strong></div>
+    <div class="stats-grid">
+      <div><span>СЧЁТ</span><b id="end-score">0</b></div>
+      <div><span>УНИЧТОЖЕНО</span><b id="end-kills">0</b></div>
+      <div><span>ТОЧНОСТЬ</span><b id="end-accuracy">0%</b></div>
+      <div><span>ВРЕМЯ</span><b id="end-time">00:00</b></div>
+      <div><span>ВОЛН ПРОЙДЕНО</span><b id="end-waves">0 / 5</b></div>
+      <div><span>ТОЧНЫХ ПОПАДАНИЙ</span><b id="end-headshots">0</b></div>
+    </div>
+    <div class="modal-actions">
+      <button id="btn-again" class="btn primary"><span>ЕЩЁ РАЗ</span><i>→</i></button>
+      <button id="btn-menu-end" class="btn ghost">В ГЛАВНОЕ МЕНЮ</button>
+    </div>
+  </div>
+</section>
+
+<div id="boot">
+  <div class="boot-title">ОБСИДИАН</div>
+  <div class="boot-sub" id="boot-sub">ИНИЦИАЛИЗАЦИЯ СИСТЕМЫ…</div>
+  <div class="boot-bar"><i></i></div>
+</div>
+<div id="fatal" class="hidden"><h2>СБОЙ ЗАПУСКА</h2><p id="fatal-text"></p></div>
+
+<script>/*__JS__*/</script>
+</body>
+</html>

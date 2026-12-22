@@ -1,0 +1,21 @@
+{
+  "name": "obsidian-protocol",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ОБСИДИАН // ПРОТОКОЛ ЗАЧИСТКИ — single-file Three.js FPS",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tools/play.mjs && node tools/extra.mjs",
+    "test:play": "node tools/play.mjs",
+    "test:extra": "node tools/extra.mjs",
+    "bot": "node tools/bot.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "^1.55.0"
+  }
+}
